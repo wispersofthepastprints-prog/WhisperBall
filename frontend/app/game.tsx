@@ -513,14 +513,18 @@ function GameInner({
     bx.value += bvx.value * dt;
     by.value += bvy.value * dt;
 
-    // Wall bounces — LEFT and RIGHT walls in portrait
+    // Wall bounces — LEFT and RIGHT walls in portrait.
+    // Reverse and damp the remaining curve so it cannot immediately push the
+    // ball back into the same wall and pin it there for successive frames.
     if (bx.value < BALL_R) {
       bx.value = BALL_R;
       bvx.value = -bvx.value;
+      ballCurve.value *= -0.35;
       runOnJS(onWallHit)();
     } else if (bx.value > w - BALL_R) {
       bx.value = w - BALL_R;
       bvx.value = -bvx.value;
+      ballCurve.value *= -0.35;
       runOnJS(onWallHit)();
     }
 
@@ -653,8 +657,15 @@ function GameInner({
       }
       b2x.value += b2vx.value * dt;
       b2y.value += b2vy.value * dt;
-      if (b2x.value < BALL_R) { b2x.value = BALL_R; b2vx.value = -b2vx.value; }
-      else if (b2x.value > w - BALL_R) { b2x.value = w - BALL_R; b2vx.value = -b2vx.value; }
+      if (b2x.value < BALL_R) {
+        b2x.value = BALL_R;
+        b2vx.value = -b2vx.value;
+        ball2Curve.value *= -0.35;
+      } else if (b2x.value > w - BALL_R) {
+        b2x.value = w - BALL_R;
+        b2vx.value = -b2vx.value;
+        ball2Curve.value *= -0.35;
+      }
 
       // Top paddle (ball2) — CCD
       if (b2vy.value < 0) {
