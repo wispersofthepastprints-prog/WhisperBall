@@ -1,0 +1,435 @@
+diff --git a/frontend/.gitignore b/frontend/.gitignore
+index f610ec0..8251753 100644
+--- a/frontend/.gitignore
++++ b/frontend/.gitignore
+@@ -19,6 +19,7 @@ expo-env.d.ts
+ *.mobileprovision
+ 
+ # Metro
++.metro-cache/
+ .metro-health-check*
+ 
+ # debug
+diff --git a/frontend/app.json b/frontend/app.json
+index 57603c0..b1da994 100644
+--- a/frontend/app.json
++++ b/frontend/app.json
+@@ -2,7 +2,7 @@
+   "expo": {
+     "name": "Whisper Ball",
+     "slug": "whisper-ball",
+-    "version": "1.0.1",
++    "version": "1.0.2",
+     "orientation": "portrait",
+     "icon": "./assets/images/icon.png",
+     "scheme": "whisperball",
+diff --git a/frontend/app/_layout.tsx b/frontend/app/_layout.tsx
+index be37639..7a8dbe7 100644
+--- a/frontend/app/_layout.tsx
++++ b/frontend/app/_layout.tsx
+@@ -5,12 +5,6 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
+ import { SafeAreaProvider } from "react-native-safe-area-context";
+ import { StatusBar } from "expo-status-bar";
+ import { initPurchases } from "@/src/game/purchases";
+-
+-// Add this useEffect
+-useEffect(() => {
+-  initPurchases().catch(console.error);
+-}, []);
+-
+ import { useIconFonts } from "@/src/hooks/use-icon-fonts";
+ 
+ // Keep the native splash visible from cold start until icon fonts register.
+@@ -22,6 +16,10 @@ SplashScreen.preventAutoHideAsync();
+ export default function RootLayout() {
+   const [loaded, error] = useIconFonts();
+ 
++  useEffect(() => {
++    initPurchases().catch(console.error);
++  }, []);
++
+   useEffect(() => {
+     if (loaded || error) {
+       SplashScreen.hideAsync();
+diff --git a/frontend/app/game.tsx b/frontend/app/game.tsx
+index ac18db8..5c71054 100644
+--- a/frontend/app/game.tsx
++++ b/frontend/app/game.tsx
+@@ -18,6 +18,7 @@ import Animated, {
+   useFrameCallback,
+   useSharedValue,
+ } from "react-native-reanimated";
++import type { SharedValue } from "react-native-reanimated";
+ import { useSafeAreaInsets } from "react-native-safe-area-context";
+ 
+ import { LevelConfig, levelById } from "@/src/game/levels";
+@@ -37,7 +38,7 @@ import { THEMES, Theme, ThemeId } from "@/src/game/theme";
+ import { playSfx, preloadSfx, setSoundEnabled, startLoop, stopLoop } from "@/src/game/audio";
+ import { BannerAd, BannerAdSize, TestIds } from "react-native-google-mobile-ads";
+ import { loadInterstitial, showInterstitial, loadRewarded, showRewarded } from "@/src/game/ads";
+-import { checkRemoveAdsStatus, checkPremiumStatus } from "@/src/game/purchases";
++import { checkRemoveAdsStatus } from "@/src/game/purchases";
+ 
+ type Mode = "quick" | "campaign" | "daily" | "local2p";
+ type Phase = "ready" | "playing" | "scored" | "ended";
+@@ -75,6 +76,7 @@ export default function Game() {
+ 
+   const [themeId, setThemeId] = useState<ThemeId>("whisper");
+   const [hapticsOn, setHapticsOn] = useState(true);
++  const [adsRemoved, setAdsRemoved] = useState(false);
+ 
+   useEffect(() => {
+     let mounted = true;
+@@ -92,10 +94,8 @@ export default function Game() {
+         loadInterstitial();
+         loadRewarded();
+         const removed = await checkRemoveAdsStatus();
+-        const premium = await checkPremiumStatus();
+         if (mounted) {
+           setAdsRemoved(removed);
+-          setPremiumActive(premium);
+         }
+       } catch {
+         // defaults are fine
+@@ -113,6 +113,7 @@ export default function Game() {
+       levelId={levelId}
+       theme={THEMES[themeId] ?? THEMES.whisper}
+       hapticsOn={hapticsOn}
++      adsRemoved={adsRemoved}
+       insets={{ top: insets.top, bottom: insets.bottom, left: insets.left, right: insets.right }}
+       onExit={() => router.replace("/")}
+       onCampaignBack={() => router.replace("/campaign")}
+@@ -129,6 +130,7 @@ function GameInner({
+   levelId,
+   theme,
+   hapticsOn,
++  adsRemoved,
+   insets,
+   onExit,
+   onCampaignBack,
+@@ -137,6 +139,7 @@ function GameInner({
+   levelId: number;
+   theme: Theme;
+   hapticsOn: boolean;
++  adsRemoved: boolean;
+   insets: { top: number; bottom: number; left: number; right: number };
+   onExit: () => void;
+   onCampaignBack: () => void;
+@@ -246,8 +249,6 @@ function GameInner({
+   const [paused, setPaused] = useState(false);
+   const [winner, setWinner] = useState<"p1" | "p2" | null>(null);
+   const [hudFlash, setHudFlash] = useState(0);
+-  const [adsRemoved, setAdsRemoved] = useState(false);
+-  const [premiumActive, setPremiumActive] = useState(false);
+   const [canContinue, setCanContinue] = useState(false);
+   const lastInterstitialTime = useRef<number>(0);
+ 
+@@ -1208,7 +1209,7 @@ function Obstacles({
+   moving: boolean;
+   courtW: number;
+   courtH: number;
+-  phase: Animated.SharedValue<number>;
++  phase: SharedValue<number>;
+   theme: Theme;
+ }) {
+   const positions: { baseY: number; sign: 1 | -1 }[] = [];
+@@ -1250,7 +1251,7 @@ function ObstacleBar({
+   baseY: number;
+   sign: 1 | -1;
+   courtW: number;
+-  phase: Animated.SharedValue<number>;
++  phase: SharedValue<number>;
+   moving: boolean;
+   theme: Theme;
+ }) {
+diff --git a/frontend/app/index.tsx b/frontend/app/index.tsx
+index 0565a13..e77ae36 100644
+--- a/frontend/app/index.tsx
++++ b/frontend/app/index.tsx
+@@ -1,4 +1,4 @@
+-import React, { useEffect, useMemo, useRef, useState } from "react";
++import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+ import {
+   Animated,
+   Dimensions,
+@@ -10,7 +10,6 @@ import {
+ } from "react-native";
+ import { Ionicons } from "@expo/vector-icons";
+ import { useFocusEffect, useRouter } from "expo-router";
+-import { useCallback } from "react";
+ import { useSafeAreaInsets } from "react-native-safe-area-context";
+ import { initPurchases } from "@/src/game/purchases";
+ import {
+diff --git a/frontend/app/leaderboard.tsx b/frontend/app/leaderboard.tsx
+index 17a58c0..661f028 100644
+--- a/frontend/app/leaderboard.tsx
++++ b/frontend/app/leaderboard.tsx
+@@ -1,5 +1,5 @@
+ // leaderboard.tsx - Global & Weekly Leaderboard Screen
+-import React, { useEffect, useState } from "react";
++import React, { useCallback, useEffect, useState } from "react";
+ import {
+   View,
+   Text,
+@@ -30,11 +30,7 @@ export default function LeaderboardScreen() {
+   const [timeFilter, setTimeFilter] = useState<"weekly" | "alltime">("weekly");
+   const [myRank, setMyRank] = useState<number | null>(null);
+ 
+-  useEffect(() => {
+-    loadLeaderboard();
+-  }, [timeFilter]);
+-
+-  async function loadLeaderboard() {
++  const loadLeaderboard = useCallback(async () => {
+     setLoading(true);
+     try {
+       if (timeFilter === "weekly") {
+@@ -74,7 +70,11 @@ export default function LeaderboardScreen() {
+     } finally {
+       setLoading(false);
+     }
+-  }
++  }, [timeFilter]);
++
++  useEffect(() => {
++    loadLeaderboard();
++  }, [loadLeaderboard]);
+ 
+   const getRankColor = (rank: number) => {
+     if (rank === 1) return "#FFD700"; // Gold
+diff --git a/frontend/app/settings.tsx b/frontend/app/settings.tsx
+index 95d7c12..360fb0e 100644
+--- a/frontend/app/settings.tsx
++++ b/frontend/app/settings.tsx
+@@ -2,6 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
+ import { useCallback, useState } from "react";
+ import { Linking, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+ import { LinearGradient } from "expo-linear-gradient";
++import Constants from "expo-constants";
+ import { useSafeAreaInsets } from "react-native-safe-area-context";
+ import { Ionicons } from "@expo/vector-icons";
+ 
+@@ -256,7 +257,7 @@ export default function Settings() {
+             <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>ABOUT</Text>
+             <Text style={[styles.aboutLine, { color: theme.text }]}>Whisper Ball</Text>
+             <Text style={[styles.aboutSub, { color: theme.textMuted }]}>
+-              by Wispers of the Past · v1.0.0
++              by Whispers of the Past · v{Constants.expoConfig?.version ?? "1.0.1"}
+             </Text>
+             <Pressable
+               onPress={() =>
+diff --git a/frontend/src/game/achievements.ts b/frontend/src/game/achievements.ts
+index 6457573..07f51a1 100644
+--- a/frontend/src/game/achievements.ts
++++ b/frontend/src/game/achievements.ts
+@@ -12,7 +12,7 @@ export interface Achievement {
+   unlockedAt?: string;
+ }
+ 
+-export const ACHIEVEMENT_DEFINITIONS: Record<string, Omit<Achievement, 'unlocked' | 'unlockedAt'>> = {
++export const ACHIEVEMENT_DEFINITIONS: Record<string, Omit<Achievement, 'key' | 'unlocked' | 'unlockedAt'>> = {
+   first_win: {
+     name: 'First Victory',
+     description: 'Win your first match',
+diff --git a/frontend/src/game/ads.ts b/frontend/src/game/ads.ts
+index 280cb62..84637eb 100644
+--- a/frontend/src/game/ads.ts
++++ b/frontend/src/game/ads.ts
+@@ -1,12 +1,13 @@
+ import {
++  AdEventType,
+   InterstitialAd,
+   RewardedAd,
+   RewardedAdEventType,
+   TestIds,
+ } from 'react-native-google-mobile-ads';
+ 
+-const INTERSTITIAL_UNIT_ID = __DEV__ 
+-  ? TestIds.INTERSTITIAL 
++const INTERSTITIAL_UNIT_ID = __DEV__
++  ? TestIds.INTERSTITIAL
+   : 'ca-app-pub-1508365322358813/9162218888';
+ 
+ const REWARDED_UNIT_ID = __DEV__
+@@ -25,18 +26,36 @@ export function loadInterstitial() {
+ 
+ export function showInterstitial(): Promise<boolean> {
+   return new Promise((resolve) => {
+-    if (!interstitial || !interstitial.loaded) {
++    const ad = interstitial;
++    if (!ad || !ad.loaded) {
+       resolve(false);
+       return;
+     }
+-    interstitial.show();
+-    interstitial.addAdEventListener('adDismissed', () => {
+-      loadInterstitial();
+-      resolve(true);
++
++    let settled = false;
++    let unsubscribeClosed = () => {};
++    let unsubscribeError = () => {};
++
++    const cleanup = () => {
++      unsubscribeClosed();
++      unsubscribeError();
++    };
++    const finish = (shown: boolean, reload = false) => {
++      if (settled) return;
++      settled = true;
++      cleanup();
++      if (reload) loadInterstitial();
++      resolve(shown);
++    };
++
++    unsubscribeClosed = ad.addAdEventListener(AdEventType.CLOSED, () => {
++      finish(true, true);
+     });
+-    interstitial.addAdEventListener('adFailedToShow', () => {
+-      resolve(false);
++    unsubscribeError = ad.addAdEventListener(AdEventType.ERROR, () => {
++      finish(false, true);
+     });
++
++    ad.show().catch(() => finish(false, true));
+   });
+ }
+ 
+@@ -49,19 +68,44 @@ export function loadRewarded() {
+ 
+ export function showRewarded(): Promise<boolean> {
+   return new Promise((resolve) => {
+-    if (!rewarded || !rewarded.loaded) {
++    const ad = rewarded;
++    if (!ad || !ad.loaded) {
+       resolve(false);
+       return;
+     }
+-    rewarded.show();
+-    rewarded.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => {
+-      resolve(true);
+-    });
+-    rewarded.addAdEventListener('adDismissed', () => {
+-      loadRewarded();
++
++    let earned = false;
++    let settled = false;
++    let unsubscribeEarned = () => {};
++    let unsubscribeClosed = () => {};
++    let unsubscribeError = () => {};
++
++    const cleanup = () => {
++      unsubscribeEarned();
++      unsubscribeClosed();
++      unsubscribeError();
++    };
++    const finish = (wasEarned: boolean, reload = false) => {
++      if (settled) return;
++      settled = true;
++      cleanup();
++      if (reload) loadRewarded();
++      resolve(wasEarned);
++    };
++
++    unsubscribeEarned = ad.addAdEventListener(
++      RewardedAdEventType.EARNED_REWARD,
++      () => {
++        earned = true;
++      },
++    );
++    unsubscribeClosed = ad.addAdEventListener(AdEventType.CLOSED, () => {
++      finish(earned, true);
+     });
+-    rewarded.addAdEventListener('adFailedToShow', () => {
+-      resolve(false);
++    unsubscribeError = ad.addAdEventListener(AdEventType.ERROR, () => {
++      finish(false, true);
+     });
++
++    ad.show().catch(() => finish(false, true));
+   });
+-}
+\ No newline at end of file
++}
+diff --git a/frontend/src/game/battle-pass.ts b/frontend/src/game/battle-pass.ts
+index 76ba1ac..112714e 100644
+--- a/frontend/src/game/battle-pass.ts
++++ b/frontend/src/game/battle-pass.ts
+@@ -1,8 +1,7 @@
+ // battle-pass.ts - Whisper Pass integration with RevenueCat
+ // Season-based battle pass with free and premium tracks
+ 
+-import Purchases, { PurchasesPackage } from 'react-native-purchases';
+-import AsyncStorage from '@react-native-async-storage/async-storage';
++import Purchases from 'react-native-purchases';
+ import { supabase } from '@/src/utils/supabase';
+ 
+ const WHISPER_PASS_ID = 'whisper_pass_monthly';
+diff --git a/frontend/src/game/particles.ts b/frontend/src/game/particles.ts
+index 5d40708..b574dcd 100644
+--- a/frontend/src/game/particles.ts
++++ b/frontend/src/game/particles.ts
+@@ -1,7 +1,6 @@
+ // particles.ts - Visual juice system for Whisper Ball
+ // Particle trails, screen shake, glow effects, score popups
+ 
+-import { SharedValue, useSharedValue, useAnimatedStyle, withSpring, withTiming, withSequence, withDelay, runOnJS } from "react-native-reanimated";
+ import { StyleSheet } from "react-native";
+ 
+ export interface Particle {
+diff --git a/frontend/src/game/purchases.ts b/frontend/src/game/purchases.ts
+index b2d1514..0589d8a 100644
+--- a/frontend/src/game/purchases.ts
++++ b/frontend/src/game/purchases.ts
+@@ -29,7 +29,7 @@ export async function checkRemoveAdsStatus(): Promise<boolean> {
+     }
+ 
+     return hasPurchased;
+-  } catch (e) {
++  } catch {
+     return false;
+   }
+ }
+@@ -48,7 +48,7 @@ export async function checkPremiumStatus(): Promise<boolean> {
+     }
+ 
+     return hasPurchased;
+-  } catch (e) {
++  } catch {
+     return false;
+   }
+ }
+@@ -120,7 +120,7 @@ export async function restorePurchases(): Promise<boolean> {
+     }
+ 
+     return hasRemoved || hasPremium;
+-  } catch (e) {
++  } catch {
+     return false;
+   }
+ }
+diff --git a/frontend/src/game/whisper-wall.ts b/frontend/src/game/whisper-wall.ts
+index c573f20..6e748d5 100644
+--- a/frontend/src/game/whisper-wall.ts
++++ b/frontend/src/game/whisper-wall.ts
+@@ -3,7 +3,6 @@
+ // When the ball moves fast (> threshold), it leaves behind a temporary wall
+ // that bounces the ball differently - creating unique gameplay moments
+ 
+-import { SharedValue } from "react-native-reanimated";
+ 
+ export interface WhisperWall {
+   x1: number;
+@@ -161,10 +160,10 @@ export class WhisperWallSystem {
+ export function createWhisperWallWorklet() {
+   'worklet';
+ 
+-  const walls: Array<{
++  const walls: {
+     x1: number; y1: number; x2: number; y2: number;
+     birthTime: number; lifetime: number;
+-  }> = [];
++  }[] = [];
+ 
+   let lastX = 0;
+   let lastY = 0;
