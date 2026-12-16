@@ -234,9 +234,6 @@ export default function WhisperBallLanding() {
         ]}
       >
         <View style={styles.headerTop}>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>BETA</Text>
-          </View>
           <Pressable
             onPress={() => go("/settings")}
             testID="mode-settings"

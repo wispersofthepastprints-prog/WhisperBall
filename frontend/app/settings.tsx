@@ -256,7 +256,7 @@ export default function Settings() {
             <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>ABOUT</Text>
             <Text style={[styles.aboutLine, { color: theme.text }]}>Whisper Ball</Text>
             <Text style={[styles.aboutSub, { color: theme.textMuted }]}>
-              by Wispers of the Past · v1.0.0 (beta)
+              by Wispers of the Past · v1.0.0
             </Text>
             <Pressable
               onPress={() =>
