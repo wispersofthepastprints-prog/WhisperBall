@@ -12,7 +12,7 @@ export interface Achievement {
   unlockedAt?: string;
 }
 
-export const ACHIEVEMENT_DEFINITIONS: Record<string, Omit<Achievement, 'unlocked' | 'unlockedAt'>> = {
+export const ACHIEVEMENT_DEFINITIONS: Record<string, Omit<Achievement, 'key' | 'unlocked' | 'unlockedAt'>> = {
   first_win: {
     name: 'First Victory',
     description: 'Win your first match',

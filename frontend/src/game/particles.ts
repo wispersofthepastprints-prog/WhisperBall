@@ -1,7 +1,6 @@
 // particles.ts - Visual juice system for Whisper Ball
 // Particle trails, screen shake, glow effects, score popups
 
-import { SharedValue, useSharedValue, useAnimatedStyle, withSpring, withTiming, withSequence, withDelay, runOnJS } from "react-native-reanimated";
 import { StyleSheet } from "react-native";
 
 export interface Particle {

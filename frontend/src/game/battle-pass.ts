@@ -1,8 +1,7 @@
 // battle-pass.ts - Whisper Pass integration with RevenueCat
 // Season-based battle pass with free and premium tracks
 
-import Purchases, { PurchasesPackage } from 'react-native-purchases';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import Purchases from 'react-native-purchases';
 import { supabase } from '@/src/utils/supabase';
 
 const WHISPER_PASS_ID = 'whisper_pass_monthly';

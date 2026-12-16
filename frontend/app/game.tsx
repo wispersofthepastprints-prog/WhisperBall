@@ -18,6 +18,7 @@ import Animated, {
   useFrameCallback,
   useSharedValue,
 } from "react-native-reanimated";
+import type { SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LevelConfig, levelById } from "@/src/game/levels";
@@ -37,7 +38,7 @@ import { THEMES, Theme, ThemeId } from "@/src/game/theme";
 import { playSfx, preloadSfx, setSoundEnabled, startLoop, stopLoop } from "@/src/game/audio";
 import { BannerAd, BannerAdSize, TestIds } from "react-native-google-mobile-ads";
 import { loadInterstitial, showInterstitial, loadRewarded, showRewarded } from "@/src/game/ads";
-import { checkRemoveAdsStatus, checkPremiumStatus } from "@/src/game/purchases";
+import { checkRemoveAdsStatus } from "@/src/game/purchases";
 
 type Mode = "quick" | "campaign" | "daily" | "local2p";
 type Phase = "ready" | "playing" | "scored" | "ended";
@@ -75,6 +76,7 @@ export default function Game() {
 
   const [themeId, setThemeId] = useState<ThemeId>("whisper");
   const [hapticsOn, setHapticsOn] = useState(true);
+  const [adsRemoved, setAdsRemoved] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -92,10 +94,8 @@ export default function Game() {
         loadInterstitial();
         loadRewarded();
         const removed = await checkRemoveAdsStatus();
-        const premium = await checkPremiumStatus();
         if (mounted) {
           setAdsRemoved(removed);
-          setPremiumActive(premium);
         }
       } catch {
         // defaults are fine
@@ -113,6 +113,7 @@ export default function Game() {
       levelId={levelId}
       theme={THEMES[themeId] ?? THEMES.whisper}
       hapticsOn={hapticsOn}
+      adsRemoved={adsRemoved}
       insets={{ top: insets.top, bottom: insets.bottom, left: insets.left, right: insets.right }}
       onExit={() => router.replace("/")}
       onCampaignBack={() => router.replace("/campaign")}
@@ -129,6 +130,7 @@ function GameInner({
   levelId,
   theme,
   hapticsOn,
+  adsRemoved,
   insets,
   onExit,
   onCampaignBack,
@@ -137,6 +139,7 @@ function GameInner({
   levelId: number;
   theme: Theme;
   hapticsOn: boolean;
+  adsRemoved: boolean;
   insets: { top: number; bottom: number; left: number; right: number };
   onExit: () => void;
   onCampaignBack: () => void;
@@ -246,8 +249,6 @@ function GameInner({
   const [paused, setPaused] = useState(false);
   const [winner, setWinner] = useState<"p1" | "p2" | null>(null);
   const [hudFlash, setHudFlash] = useState(0);
-  const [adsRemoved, setAdsRemoved] = useState(false);
-  const [premiumActive, setPremiumActive] = useState(false);
   const [canContinue, setCanContinue] = useState(false);
   const lastInterstitialTime = useRef<number>(0);
 
@@ -1208,7 +1209,7 @@ function Obstacles({
   moving: boolean;
   courtW: number;
   courtH: number;
-  phase: Animated.SharedValue<number>;
+  phase: SharedValue<number>;
   theme: Theme;
 }) {
   const positions: { baseY: number; sign: 1 | -1 }[] = [];
@@ -1250,7 +1251,7 @@ function ObstacleBar({
   baseY: number;
   sign: 1 | -1;
   courtW: number;
-  phase: Animated.SharedValue<number>;
+  phase: SharedValue<number>;
   moving: boolean;
   theme: Theme;
 }) {

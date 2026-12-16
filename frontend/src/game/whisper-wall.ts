@@ -3,7 +3,6 @@
 // When the ball moves fast (> threshold), it leaves behind a temporary wall
 // that bounces the ball differently - creating unique gameplay moments
 
-import { SharedValue } from "react-native-reanimated";
 
 export interface WhisperWall {
   x1: number;
@@ -161,10 +160,10 @@ export class WhisperWallSystem {
 export function createWhisperWallWorklet() {
   'worklet';
 
-  const walls: Array<{
+  const walls: {
     x1: number; y1: number; x2: number; y2: number;
     birthTime: number; lifetime: number;
-  }> = [];
+  }[] = [];
 
   let lastX = 0;
   let lastY = 0;

@@ -1,12 +1,13 @@
 import {
+  AdEventType,
   InterstitialAd,
   RewardedAd,
   RewardedAdEventType,
   TestIds,
 } from 'react-native-google-mobile-ads';
 
-const INTERSTITIAL_UNIT_ID = __DEV__ 
-  ? TestIds.INTERSTITIAL 
+const INTERSTITIAL_UNIT_ID = __DEV__
+  ? TestIds.INTERSTITIAL
   : 'ca-app-pub-1508365322358813/9162218888';
 
 const REWARDED_UNIT_ID = __DEV__
@@ -25,18 +26,36 @@ export function loadInterstitial() {
 
 export function showInterstitial(): Promise<boolean> {
   return new Promise((resolve) => {
-    if (!interstitial || !interstitial.loaded) {
+    const ad = interstitial;
+    if (!ad || !ad.loaded) {
       resolve(false);
       return;
     }
-    interstitial.show();
-    interstitial.addAdEventListener('adDismissed', () => {
-      loadInterstitial();
-      resolve(true);
+
+    let settled = false;
+    let unsubscribeClosed = () => {};
+    let unsubscribeError = () => {};
+
+    const cleanup = () => {
+      unsubscribeClosed();
+      unsubscribeError();
+    };
+    const finish = (shown: boolean, reload = false) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (reload) loadInterstitial();
+      resolve(shown);
+    };
+
+    unsubscribeClosed = ad.addAdEventListener(AdEventType.CLOSED, () => {
+      finish(true, true);
     });
-    interstitial.addAdEventListener('adFailedToShow', () => {
-      resolve(false);
+    unsubscribeError = ad.addAdEventListener(AdEventType.ERROR, () => {
+      finish(false, true);
     });
+
+    ad.show().catch(() => finish(false, true));
   });
 }
 
@@ -49,19 +68,44 @@ export function loadRewarded() {
 
 export function showRewarded(): Promise<boolean> {
   return new Promise((resolve) => {
-    if (!rewarded || !rewarded.loaded) {
+    const ad = rewarded;
+    if (!ad || !ad.loaded) {
       resolve(false);
       return;
     }
-    rewarded.show();
-    rewarded.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => {
-      resolve(true);
+
+    let earned = false;
+    let settled = false;
+    let unsubscribeEarned = () => {};
+    let unsubscribeClosed = () => {};
+    let unsubscribeError = () => {};
+
+    const cleanup = () => {
+      unsubscribeEarned();
+      unsubscribeClosed();
+      unsubscribeError();
+    };
+    const finish = (wasEarned: boolean, reload = false) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (reload) loadRewarded();
+      resolve(wasEarned);
+    };
+
+    unsubscribeEarned = ad.addAdEventListener(
+      RewardedAdEventType.EARNED_REWARD,
+      () => {
+        earned = true;
+      },
+    );
+    unsubscribeClosed = ad.addAdEventListener(AdEventType.CLOSED, () => {
+      finish(earned, true);
     });
-    rewarded.addAdEventListener('adDismissed', () => {
-      loadRewarded();
+    unsubscribeError = ad.addAdEventListener(AdEventType.ERROR, () => {
+      finish(false, true);
     });
-    rewarded.addAdEventListener('adFailedToShow', () => {
-      resolve(false);
-    });
+
+    ad.show().catch(() => finish(false, true));
   });
 }

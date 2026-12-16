@@ -2,6 +2,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Linking, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import Constants from "expo-constants";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -256,7 +257,7 @@ export default function Settings() {
             <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>ABOUT</Text>
             <Text style={[styles.aboutLine, { color: theme.text }]}>Whisper Ball</Text>
             <Text style={[styles.aboutSub, { color: theme.textMuted }]}>
-              by Wispers of the Past · v1.0.0
+              by Whispers of the Past · v{Constants.expoConfig?.version ?? "1.0.1"}
             </Text>
             <Pressable
               onPress={() =>

@@ -29,7 +29,7 @@ export async function checkRemoveAdsStatus(): Promise<boolean> {
     }
 
     return hasPurchased;
-  } catch (e) {
+  } catch {
     return false;
   }
 }
@@ -48,7 +48,7 @@ export async function checkPremiumStatus(): Promise<boolean> {
     }
 
     return hasPurchased;
-  } catch (e) {
+  } catch {
     return false;
   }
 }
@@ -120,7 +120,7 @@ export async function restorePurchases(): Promise<boolean> {
     }
 
     return hasRemoved || hasPremium;
-  } catch (e) {
+  } catch {
     return false;
   }
 }

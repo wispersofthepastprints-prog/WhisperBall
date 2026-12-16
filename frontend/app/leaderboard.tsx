@@ -1,5 +1,5 @@
 // leaderboard.tsx - Global & Weekly Leaderboard Screen
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -30,11 +30,7 @@ export default function LeaderboardScreen() {
   const [timeFilter, setTimeFilter] = useState<"weekly" | "alltime">("weekly");
   const [myRank, setMyRank] = useState<number | null>(null);
 
-  useEffect(() => {
-    loadLeaderboard();
-  }, [timeFilter]);
-
-  async function loadLeaderboard() {
+  const loadLeaderboard = useCallback(async () => {
     setLoading(true);
     try {
       if (timeFilter === "weekly") {
@@ -74,7 +70,11 @@ export default function LeaderboardScreen() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [timeFilter]);
+
+  useEffect(() => {
+    loadLeaderboard();
+  }, [loadLeaderboard]);
 
   const getRankColor = (rank: number) => {
     if (rank === 1) return "#FFD700"; // Gold
