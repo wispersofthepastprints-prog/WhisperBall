@@ -1,0 +1,87 @@
+diff --git a/frontend/app.json b/frontend/app.json
+index b1da994..8b06741 100644
+--- a/frontend/app.json
++++ b/frontend/app.json
+@@ -2,7 +2,7 @@
+   "expo": {
+     "name": "Whisper Ball",
+     "slug": "whisper-ball",
+-    "version": "1.0.2",
++    "version": "1.0.3",
+     "orientation": "portrait",
+     "icon": "./assets/images/icon.png",
+     "scheme": "whisperball",
+diff --git a/frontend/app/game.tsx b/frontend/app/game.tsx
+index 5c71054..6eb790a 100644
+--- a/frontend/app/game.tsx
++++ b/frontend/app/game.tsx
+@@ -513,14 +513,18 @@ function GameInner({
+     bx.value += bvx.value * dt;
+     by.value += bvy.value * dt;
+ 
+-    // Wall bounces — LEFT and RIGHT walls in portrait
++    // Wall bounces — LEFT and RIGHT walls in portrait.
++    // Reverse and damp the remaining curve so it cannot immediately push the
++    // ball back into the same wall and pin it there for successive frames.
+     if (bx.value < BALL_R) {
+       bx.value = BALL_R;
+       bvx.value = -bvx.value;
++      ballCurve.value *= -0.35;
+       runOnJS(onWallHit)();
+     } else if (bx.value > w - BALL_R) {
+       bx.value = w - BALL_R;
+       bvx.value = -bvx.value;
++      ballCurve.value *= -0.35;
+       runOnJS(onWallHit)();
+     }
+ 
+@@ -653,8 +657,15 @@ function GameInner({
+       }
+       b2x.value += b2vx.value * dt;
+       b2y.value += b2vy.value * dt;
+-      if (b2x.value < BALL_R) { b2x.value = BALL_R; b2vx.value = -b2vx.value; }
+-      else if (b2x.value > w - BALL_R) { b2x.value = w - BALL_R; b2vx.value = -b2vx.value; }
++      if (b2x.value < BALL_R) {
++        b2x.value = BALL_R;
++        b2vx.value = -b2vx.value;
++        ball2Curve.value *= -0.35;
++      } else if (b2x.value > w - BALL_R) {
++        b2x.value = w - BALL_R;
++        b2vx.value = -b2vx.value;
++        ball2Curve.value *= -0.35;
++      }
+ 
+       // Top paddle (ball2) — CCD
+       if (b2vy.value < 0) {
+diff --git a/frontend/package-lock.json b/frontend/package-lock.json
+index ce42c44..282549f 100644
+--- a/frontend/package-lock.json
++++ b/frontend/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "frontend",
+-  "version": "1.0.2",
++  "version": "1.0.3",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "frontend",
+-      "version": "1.0.2",
++      "version": "1.0.3",
+       "dependencies": {
+         "@expo/metro-runtime": "6.1.2",
+         "@expo/ngrok": "4.1.3",
+diff --git a/frontend/package.json b/frontend/package.json
+index 35aaa17..5a48253 100644
+--- a/frontend/package.json
++++ b/frontend/package.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "frontend",
+   "main": "expo-router/entry",
+-  "version": "1.0.2",
++  "version": "1.0.3",
+   "scripts": {
+     "start": "expo start",
+     "reset-project": "node ./scripts/reset-project.js",
